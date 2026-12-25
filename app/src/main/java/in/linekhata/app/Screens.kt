@@ -26,10 +26,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -60,7 +64,7 @@ fun App(store: Store, refresh: Int, changed: () -> Unit) {
                 NavigationBar {
                     TABS.forEach { (key, label, icon) ->
                         NavigationBarItem(tab == key, { tab = key }, { Icon(icon, null) },
-                            label = { Text(stringResource(label), maxLines = 1) }, modifier = Modifier.testTag("tab_$key"))
+                            label = { Text(stringResource(label), maxLines = 1, softWrap = false, fontSize = 10.sp, letterSpacing = 0.sp) }, modifier = Modifier.testTag("tab_$key"))
                     }
                 }
             }
@@ -125,9 +129,13 @@ private fun MonthPicker(month: YearMonth, onChange: (YearMonth) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         val previous = stringResource(R.string.prev)
         val next = stringResource(R.string.next)
-        TextButton({ onChange(month.minusMonths(1)) }) { Text("‹ $previous") }
-        Text(monthName(month), Modifier.weight(1f).padding(horizontal = 8.dp), style = MaterialTheme.typography.titleMedium)
-        TextButton({ onChange(month.plusMonths(1)) }, enabled = month.isBefore(YearMonth.now())) { Text("$next ›") }
+        TextButton({ onChange(month.minusMonths(1)) }, Modifier.semantics { contentDescription = previous }) {
+            Text("‹", style = MaterialTheme.typography.headlineMedium)
+        }
+        Text(monthName(month), Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+        TextButton({ onChange(month.plusMonths(1)) }, Modifier.semantics { contentDescription = next }, enabled = month.isBefore(YearMonth.now())) {
+            Text("›", style = MaterialTheme.typography.headlineMedium)
+        }
     }
 }
 
@@ -183,7 +191,10 @@ private fun CustomersTab(customers: List<Customer>, onOpen: (Long) -> Unit, onAd
     }.let { list -> if (byDue) list.sortedByDescending { it.balance } else list }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.tab_customers) + " (${shown.size})", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.tab_customers), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                Text("${shown.size}", style = MaterialTheme.typography.bodySmall)
+            }
             Button(onAdd, Modifier.testTag("add")) { Text(stringResource(R.string.add_customer)) }
         }
         OutlinedTextField(search, { search = it }, label = { Text(stringResource(R.string.search)) }, singleLine = true,
