@@ -14,7 +14,7 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "in.linekhata.app"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 36
         versionCode = env("VERSION_CODE")?.toInt() ?: 1
         versionName = "1.0.0"
