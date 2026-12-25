@@ -16,7 +16,7 @@ data class Customer(
 )
 data class Payment(val id: Long, val amount: Long, val date: String, val mode: String)
 
-class Store(context: Context) : SQLiteOpenHelper(context, "linekhata.db", null, 1) {
+class Store(context: Context, name: String = "linekhata.db") : SQLiteOpenHelper(context, name, null, 1) {
     override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
 
     override fun onCreate(db: SQLiteDatabase) {

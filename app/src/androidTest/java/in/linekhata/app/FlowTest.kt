@@ -27,8 +27,8 @@ class FlowTest {
     }
 
     @Test fun backupRestoresAndBadFileChangesNothing() {
-        context.deleteDatabase("linekhata.db")
-        val store = Store(context)
+        context.deleteDatabase("test.db")
+        val store = Store(context, "test.db")
         val now = YearMonth.of(2026, 1)
         val id = store.save(Customer(name = "A", phone = "", area = "", plan = "", fee = 300, oldDue = 100, active = true), true, now)
         store.chargeDueMonths(YearMonth.of(2026, 3))
