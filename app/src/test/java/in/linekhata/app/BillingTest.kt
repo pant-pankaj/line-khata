@@ -25,4 +25,8 @@ class BillingTest {
         assertEquals("919812345678", Billing.whatsappNumber("+91 98123-45678"))
         assertNull(Billing.whatsappNumber("123"))
     }
+    @Test fun csv() {
+        assertEquals(listOf(listOf("A, B", "say \"hi\"")), Billing.parseCsv("name,x\r\n\"A, B\",\"say \"\"hi\"\"\"\r\n"))
+        assertEquals("\"'=1+1\",\"-5\"", Billing.csvLine(listOf("=1+1", -5L)))
+    }
 }

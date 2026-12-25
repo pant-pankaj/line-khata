@@ -1,5 +1,7 @@
 package `in`.linekhata.app
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -9,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -57,88 +60,15 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** screen: "home", "settings", "view", "edit". id 0 with "edit" means a new customer. */
 @Composable
-private fun App(store: Store, refresh: Int, changed: () -> Unit) {
-    var screen by rememberSaveable { mutableStateOf("home") }
-    var id by rememberSaveable { mutableLongStateOf(0L) }
-    val customers = remember(refresh) { store.customers() }
-    val current = customers.firstOrNull { it.id == id }
-    BackHandler(screen != "home") { screen = if (screen == "edit" && id != 0L) "view" else "home" }
-    Box(Modifier.safeDrawingPadding().fillMaxSize()) {
-        when {
-            screen == "settings" -> SettingsScreen(store, changed) { screen = "home" }
-            screen == "edit" -> EditScreen(current, { screen = if (current != null) "view" else "home" }) { c, billNow ->
-                id = store.save(c, billNow); changed(); screen = "view"
-            }
-            screen == "view" && current != null -> CustomerScreen(store, current, refresh, changed,
-                onEdit = { screen = "edit" }, onBack = { screen = "home" })
-            else -> HomeScreen(store, customers, refresh,
-                onOpen = { id = it; screen = "view" },
-                onAdd = { id = 0; screen = "edit" },
-                onSettings = { screen = "settings" })
-        }
-    }
-}
-
-@Composable
-private fun balanceText(balance: Long) = when {
+internal fun balanceText(balance: Long) = when {
     balance > 0 -> stringResource(R.string.due, balance)
     balance < 0 -> stringResource(R.string.advance, -balance)
     else -> stringResource(R.string.paid)
 }
 
 @Composable
-private fun HomeScreen(store: Store, customers: List<Customer>, refresh: Int, onOpen: (Long) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit) {
-    var search by rememberSaveable { mutableStateOf("") }
-    var unpaidOnly by rememberSaveable { mutableStateOf(false) }
-    val collected = remember(refresh) { store.collectedIn() }
-    val shown = customers.filter { c ->
-        (!unpaidOnly || c.balance > 0) && listOf(c.name, c.phone, c.area).any { it.contains(search.trim(), ignoreCase = true) }
-    }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            TextButton(onSettings) { Text(stringResource(R.string.settings)) }
-        }
-        Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Row(Modifier.padding(16.dp)) {
-                listOf(R.string.total_due to customers.sumOf { it.balance.coerceAtLeast(0) }, R.string.collected to collected).forEach { (label, value) ->
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(label), style = MaterialTheme.typography.labelMedium)
-                        Text("₹$value", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-        OutlinedTextField(search, { search = it }, label = { Text(stringResource(R.string.search)) }, singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
-        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(!unpaidOnly, { unpaidOnly = false }, { Text(stringResource(R.string.all)) })
-            FilterChip(unpaidOnly, { unpaidOnly = true }, { Text(stringResource(R.string.unpaid)) })
-            Spacer(Modifier.weight(1f))
-            Button(onAdd, Modifier.testTag("add")) { Text(stringResource(R.string.add_customer)) }
-        }
-        LazyColumn(Modifier.weight(1f)) {
-            if (customers.isEmpty()) item { Text(stringResource(R.string.empty), Modifier.padding(24.dp)) }
-            items(shown, key = { it.id }) { c ->
-                ListItem(
-                    headlineContent = { Text(c.name) },
-                    supportingContent = {
-                        Text(listOf(c.area, c.plan, if (c.active) "" else stringResource(R.string.inactive)).filter { it.isNotBlank() }.joinToString(" · "))
-                    },
-                    trailingContent = { Text(balanceText(c.balance), color = if (c.balance > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) },
-                    modifier = Modifier.clickable { onOpen(c.id) },
-                )
-                HorizontalDivider()
-            }
-        }
-        BannerAd()
-    }
-}
-
-@Composable
-private fun Field(label: Int, value: String, tag: String, type: KeyboardType = KeyboardType.Text, onChange: (String) -> Unit) {
+internal fun Field(label: Int, value: String, tag: String, type: KeyboardType = KeyboardType.Text, onChange: (String) -> Unit) {
     OutlinedTextField(value, onChange, label = { Text(stringResource(label)) }, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = type), modifier = Modifier.fillMaxWidth().testTag(tag))
 }
@@ -152,7 +82,7 @@ private fun Toggle(label: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun ScreenColumn(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun ScreenColumn(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TextButton(onBack) { Text("← " + stringResource(R.string.back)) }
         Text(title, style = MaterialTheme.typography.headlineSmall)
@@ -161,7 +91,7 @@ private fun ScreenColumn(title: String, onBack: () -> Unit, content: @Composable
 }
 
 @Composable
-private fun EditScreen(c: Customer?, onBack: () -> Unit, onSave: (Customer, Boolean) -> Unit) {
+internal fun EditScreen(c: Customer?, plans: List<Plan>, onBack: () -> Unit, onSave: (Customer, Boolean) -> Unit) {
     var name by rememberSaveable { mutableStateOf(c?.name ?: "") }
     var phone by rememberSaveable { mutableStateOf(c?.phone ?: "") }
     var area by rememberSaveable { mutableStateOf(c?.area ?: "") }
@@ -176,6 +106,11 @@ private fun EditScreen(c: Customer?, onBack: () -> Unit, onSave: (Customer, Bool
         Field(R.string.name, name, "name") { name = it }
         Field(R.string.phone, phone, "phone", KeyboardType.Phone) { phone = it }
         Field(R.string.area, area, "area") { area = it }
+        if (plans.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            plans.forEach { p ->
+                FilterChip(plan == p.name, { plan = p.name; fee = p.fee.toString() }, { Text("${p.name} · ₹${p.fee}") })
+            }
+        }
         Field(R.string.plan, plan, "plan") { plan = it }
         Field(R.string.fee, fee, "fee", KeyboardType.Number) { fee = it }
         Field(R.string.old_due, oldDue, "oldDue", KeyboardType.Number) { oldDue = it }
@@ -190,21 +125,23 @@ private fun EditScreen(c: Customer?, onBack: () -> Unit, onSave: (Customer, Bool
 }
 
 @Composable
-private fun Confirm(text: Int, onNo: () -> Unit, onYes: () -> Unit) {
+internal fun Confirm(text: Int, onNo: () -> Unit, onYes: () -> Unit) {
     AlertDialog(onDismissRequest = onNo, text = { Text(stringResource(text)) },
         confirmButton = { TextButton(onYes) { Text(stringResource(R.string.done)) } },
         dismissButton = { TextButton(onNo) { Text(stringResource(R.string.cancel)) } })
 }
 
-private fun prefs(context: android.content.Context) = context.getSharedPreferences("settings", 0)
+internal fun prefs(context: android.content.Context) = context.getSharedPreferences("settings", 0)
 
 @Composable
-private fun CustomerScreen(store: Store, c: Customer, refresh: Int, changed: () -> Unit, onEdit: () -> Unit, onBack: () -> Unit) {
+internal fun CustomerScreen(store: Store, c: Customer, refresh: Int, changed: () -> Unit, onEdit: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val payments = remember(refresh, c.id) { store.payments(c.id) }
     val business = prefs(context).getString("business", "").orEmpty().ifBlank { stringResource(R.string.app_name) }
     var amount by rememberSaveable { mutableStateOf("") }
     var upi by rememberSaveable { mutableStateOf(false) }
+    var complaint by rememberSaveable { mutableStateOf("") }
+    val statement = remember(refresh, c.id) { store.statement(c) }
     var deleteCustomer by remember { mutableStateOf(false) }
     var deletePayment by remember { mutableStateOf<Long?>(null) }
     val failed = stringResource(R.string.failed)
@@ -226,6 +163,12 @@ private fun CustomerScreen(store: Store, c: Customer, refresh: Int, changed: () 
         }
         if (c.balance > 0) OutlinedButton({ safely { Share.reminder(context, c, business, prefs(context).getString("upi", "").orEmpty()) } },
             Modifier.fillMaxWidth()) { Text(stringResource(R.string.remind)) }
+        if (c.phone.isNotBlank()) OutlinedButton({
+            safely { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", c.phone, null))) }
+        }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.call)) }
+        Field(R.string.complaint_text, complaint, "complaint") { complaint = it }
+        OutlinedButton({ store.addComplaint(c.id, complaint.trim()); complaint = ""; changed() },
+            enabled = complaint.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.add_complaint)) }
         Row {
             TextButton(onEdit) { Text(stringResource(R.string.edit_customer)) }
             TextButton({ deleteCustomer = true }) { Text(stringResource(R.string.delete)) }
@@ -242,6 +185,14 @@ private fun CustomerScreen(store: Store, c: Customer, refresh: Int, changed: () 
             }
             HorizontalDivider()
         }
+        Text(stringResource(R.string.statement), style = MaterialTheme.typography.titleMedium)
+        statement.forEach { e ->
+            Row {
+                Text(e.label + if (e.isCharge) " · " + stringResource(R.string.month_charge) else "", Modifier.weight(1f))
+                Text(if (e.isCharge) "+₹${e.amount}" else "−₹${e.amount}",
+                    color = if (e.isCharge) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+            }
+        }
     }
     if (deleteCustomer) Confirm(R.string.delete_customer_q, { deleteCustomer = false }) {
         deleteCustomer = false; store.delete(c.id); changed(); onBack()
@@ -252,7 +203,7 @@ private fun CustomerScreen(store: Store, c: Customer, refresh: Int, changed: () 
 }
 
 @Composable
-private fun SettingsScreen(store: Store, changed: () -> Unit, onBack: () -> Unit) {
+internal fun SettingsScreen(store: Store, changed: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     var business by rememberSaveable { mutableStateOf(prefs(context).getString("business", "").orEmpty()) }
     var upi by rememberSaveable { mutableStateOf(prefs(context).getString("upi", "").orEmpty()) }

@@ -21,6 +21,8 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
   device-test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -40,3 +42,15 @@ jobs:
           target: google_apis
           disable-animations: true
           script: gradle --no-daemon connectedDebugAndroidTest || { adb logcat -d -b crash; exit 1; }
+      - name: Publish screenshots to the screenshots branch
+        if: github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir shots
+          find app/build/outputs/connected_android_test_additional_output -name '*.png' -exec cp {} shots/ \;
+          cd shots
+          git init -q -b screenshots
+          git add .
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Screenshots for ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" screenshots
