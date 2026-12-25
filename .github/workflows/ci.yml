@@ -41,7 +41,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: gradle --no-daemon connectedDebugAndroidTest || { adb logcat -d -b crash; exit 1; }
+          script: gradle --no-daemon connectedDebugAndroidTest || { adb logcat -d | grep -A40 -E 'FATAL EXCEPTION|Fatal signal|TestRunner: failed' | head -150; find app/build/outputs/androidTest-results -name '*.xml' -exec head -c 6000 {} +; exit 1; }
       - name: Publish screenshots to the screenshots branch
         if: github.ref == 'refs/heads/main'
         env:
